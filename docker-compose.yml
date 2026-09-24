@@ -101,7 +101,7 @@ services:
     pull_policy: always
     restart: "no"
     environment:
-      ORION_URL: https://dx-lab.eng.it/contextBroker
+      ORION_URL: https://url/contextBroker
     command: sh /script.sh
 
   reorder-dimensions:
