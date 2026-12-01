@@ -101,7 +101,7 @@ services:
     pull_policy: always
     restart: "no"
     environment:
-      ORION_URL: https://url/contextBroker
+      ORION_URL: https://dx-lab.eng.it/contextBroker
     command: sh /script.sh
 
   reorder-dimensions:
@@ -144,6 +144,20 @@ services:
       MONGODB_URI: mongodb://host.docker.internal:22000
       DB_NAME: Minio-Mongo
       COLL: datapoints
+
+  initialize-dmm:
+    image: engineeringopsilab/initialize-dmm
+    build:
+      context: ./initialize-dmm
+      dockerfile: Dockerfile
+    pull_policy: always
+    #network_mode: host
+    restart: "no"
+    volumes:
+      - ./initialize-dmm/maps.js:/app/maps.js:ro
+    environment:
+      DMM_BASE_URL: http://host.docker.internal:5500
+      DMM_TOKEN: ${DMM_TOKEN:-}
 
 volumes:
   mongo_data:

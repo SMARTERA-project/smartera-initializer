@@ -21,10 +21,52 @@ Following section describes the processing and normalization flow applied to the
   * **Note:** now there is a dedicated analytics section
 * Added a `survey` field to all documents where it was missing, using `surveyName` as the value when available.
 * Converted all `survey` values to uppercase.
-* Imported the available datasets through **IDRA**, **Orion**, **Source connector** and **Data model mapper**.
+* Imported the available datasets through **IDRA**, **Orion**, **Source connector** and **Data model mapper** (maps registered on Data model mapper with [initialize-dmm](#data-model-mapper-map-registration-initialize-dmm)).
 * Manually integrated the only dataset not available through the IDRA/Orion flow: `NAMA_10R_3NLP`.
 
   * It appears to exist in IDRA but not in Orion. This should be verified.
+
+## Data Model Mapper Map Registration (`initialize-dmm`)
+
+Before importing datasets through **Source connector** and **Data model mapper**, the per-survey maps must be registered on Data model mapper.
+
+`initialize-dmm/register-light-maps.mjs` calls `POST /api/map/register` once per survey, producing the API/"map" equivalent of the hand-written functions in `maps.js` (light mapping mode).
+
+The `dimensions` paths are not copied by hand: the script runs each `maps.js` function with a probe `obsHR` (a `Proxy` returning `"obsHR.<key>"` for every property read), so the registered maps always stay aligned with `maps.js`.
+
+### Requirements
+
+* `maps.js` must be placed in the `initialize-dmm` folder (it is mounted read-only into the container).
+
+  * **Note:** if `maps.js` is missing, Docker creates an empty directory in its place and the script fails.
+* A valid Data model mapper bearer token in `DMM_TOKEN`. The token changes every time, so pass it from the shell or from a `.env` file; never write it in the compose file.
+* Data model mapper reachable at `DMM_BASE_URL` (default in compose: `http://host.docker.internal:5500`).
+
+### Options
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `--base-url=<url>` | `DMM_BASE_URL` or `http://localhost:5500` | Data model mapper base URL |
+| `--survey=A,B,C` | all surveys in `maps.js` | Register only the listed surveys |
+| `--dry-run` | off | Print the request bodies without calling the API (no token needed) |
+| `--delay=<ms>` | `300` | Pause between two calls |
+
+### Usage
+
+```bash
+# preview the bodies, no API calls
+docker compose run --rm initialize-dmm --dry-run
+
+# register all surveys
+DMM_TOKEN="<bearer token>" docker compose run --rm initialize-dmm
+
+# register only some surveys
+DMM_TOKEN="<bearer token>" docker compose run --rm initialize-dmm --survey=NAMA_10R_3NLP,PAT_EP_TOT
+```
+
+On PowerShell set the token with `$env:DMM_TOKEN="<bearer token>"` before running `docker compose`.
+
+The script exits with a non-zero code if at least one registration fails and prints the failed surveys in the final summary.
 
 ## Region Normalization (integrated directly in Data-model-mapper)
 
@@ -227,15 +269,16 @@ If these positions and mappings are correct, `reorder-one-survey` may be unneces
 3. Import Analytics data through etl-nodejs (or using analytics)
 4. Populate missing survey fields from surveyName using create-survey
 5. Convert survey values to uppercase using normalize-survey-case
-6. Import datasets through IDRA and Source connector
-7. Manually import the missing NAMA_10R_3NLP dataset using NAMA_10R_3NLP.sh
-8. Replace NON_NUTS regions with geo values [if required]
-9. Run yearToLast                           [if required]
-10. Run reorder-dimensions.parallel
-11. Run truncate-year-last
-12. Run swap-pat-geo                        [if required]
-13. Run reorder-road-goods                  [if required]
-14. Run reorder-one-survey                  [if required]
+6. Register the Data model mapper maps using initialize-dmm
+7. Import datasets through IDRA and Source connector
+8. Manually import the missing NAMA_10R_3NLP dataset using NAMA_10R_3NLP.sh
+9. Replace NON_NUTS regions with geo values [if required]
+10. Run yearToLast                          [if required]
+11. Run reorder-dimensions.parallel
+12. Run truncate-year-last
+13. Run swap-pat-geo                        [if required]
+14. Run reorder-road-goods                  [if required]
+15. Run reorder-one-survey                  [if required]
 ```
 
 ## Future Cleanup

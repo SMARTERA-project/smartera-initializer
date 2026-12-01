@@ -1,0 +1,19 @@
+version: '3.8'
+
+services:
+
+  initialize-dmm:
+    image: engineeringopsilab/initialize-dmm
+    build:
+      context: .
+      dockerfile: Dockerfile
+    pull_policy: always
+    #network_mode: host
+    restart: "no"
+    volumes:
+      # maps.js va messo in questa cartella prima di avviare il container
+      - ./maps.js:/app/maps.js:ro
+    environment:
+      DMM_BASE_URL: http://host.docker.internal:5500
+      # il bearer token cambia sempre: passarlo da shell o da .env, mai scriverlo qui
+      DMM_TOKEN: ${DMM_TOKEN:-}
